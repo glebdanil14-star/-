@@ -4,11 +4,8 @@
 import os
 import re
 import sys
-import urllib.parse
 
-from bot import TOONS, download, make_card
-
-WIKI_FILE = "https://dandys-world-robloxhorror.fandom.com/wiki/Special:FilePath/"
+from bot import TOONS, WIKI, download, http_get_json, make_card
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cards")
 EXTRA = ["Waxwell", "Dyle", "Dessa", "Dioda", "Bassie", "Brusha"]
 
@@ -26,9 +23,16 @@ def main() -> int:
         if os.path.exists(path) and "--force" not in sys.argv:
             ok += 1
             continue
-        url = WIKI_FILE + urllib.parse.quote(f"Twisted {name} Render.png")
         try:
-            card = make_card(download(url))
+            # Прямая ссылка на файл через API вики (Special:FilePath отдаёт 403)
+            data = http_get_json(f"{WIKI}/api.php", {
+                "action": "query", "titles": f"File:Twisted {name} Render.png",
+                "prop": "imageinfo", "iiprop": "url", "format": "json", "formatversion": "2",
+            })
+            info = data["query"]["pages"][0].get("imageinfo")
+            if not info:
+                raise RuntimeError("нет файла на вики")
+            card = make_card(download(info[0]["url"]))
         except Exception as e:
             print(f"[skip] {name}: {e}")
             continue
